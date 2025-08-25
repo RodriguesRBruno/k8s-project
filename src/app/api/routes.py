@@ -2,71 +2,51 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, File, UploadFile
-from typing import TYPE_CHECKING
+from fastapi import APIRouter, File, UploadFile
 from app.api.dependencies import DBSessionDep
+from app.api.utils import (
+    get_file, 
+    validate_input_file_size, 
+    save_raw_file_to_db,
+    save_file_obj_to_db, 
+    encrypt_file, 
+    decrypt_file
+    )
 from app.models import (
-    EncryptedFile,
-    UnencryptedFile,
+    SavedFile,
+    ReturnFile,
     ResponseID,
-    ReturnEncryptedFile,
-    ReturnDecryptedFile,
-    ReturnUnencryptedFile,
     ResponseIDWithKey,
+    KeyAndBase64Key
 )
-
-from http import HTTPStatus
-from app.config import settings
-
-if TYPE_CHECKING:
-    from sqlmodel import SQLModel
 
 router = APIRouter(prefix="/files", tags=["items"])
 
 
-def _get_file(session: DBSessionDep, file_id: uuid.UUID, entity: type[SQLModel]):
-    print(f'{type(entity)=}')
-    print(f'{entity=}')
-    print(f'{entity.__name__=}')
-    file = session.get(entity=entity, ident=file_id)
-    if not file:
-        raise HTTPException(status_code=HTTPStatus.NOT_FOUND, detail="File not found")
-    return file
-
-def _validate_input_file_size(input_file: UploadFile):
-    file_size = input_file.size
-    if not file_size:
-        raise HTTPException(
-            status_code=HTTPStatus.BAD_REQUEST,
-            detail=f"Input file is empty",
-        )
-    elif file_size > settings.MAX_FILE_SIZE:
-        raise HTTPException(
-            status_code=HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
-            detail=f"Input file too large. Max allowed size: {settings.MAX_FILE_SIZE} bytes.",
-        )
-    
-@router.get("/unencrypted/{file_id}", response_model=ReturnUnencryptedFile)
+@router.get("/{file_id}", response_model=ReturnFile)
 def get_unencrypted_file(session: DBSessionDep, file_id: uuid.UUID) -> Any:
     """
     Retrieve a decrypted file by ID
     """
-    print('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
-    file = _get_file(session=session, file_id=file_id, entity=UnencryptedFile)
-    print('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+    file = get_file(session=session, file_id=file_id)
     return file
 
 
-@router.get("/{file_id}/encrypted", response_model=ReturnEncryptedFile)
-def get_encrypted_file(session: DBSessionDep, file_id: uuid.UUID) -> Any:
+@router.get("/{file_id}/decrypt", response_model=ReturnFile)
+def get_decrypted_file(session: DBSessionDep, file_id: uuid.UUID, decryption_key_base64: str) -> Any:
     """
     Retrieve a decrypted file by ID
     """
-    file = _get_file(session=session, file_id=file_id, entity=EncryptedFile)
-    return file
+    file = get_file(session=session, file_id=file_id)
+
+    key_obj = KeyAndBase64Key(key_base64=decryption_key_base64)
+    decrypted_file = decrypt_file(
+        encrypted_file_obj=file, key=key_obj.key
+    )
+    return decrypted_file
 
 
-@router.post("/encrypted/", response_model=ResponseID)
+@router.post("/encrypt/", response_model=ResponseIDWithKey)
 def upload_and_encrypt_file(
     *, session: DBSessionDep, input_file: UploadFile = File(...),
 ) -> Any:
@@ -74,21 +54,19 @@ def upload_and_encrypt_file(
     Uploads a file to the server.
     Only the encrypted file is stored.
     """
-    _validate_input_file_size(input_file)
-    # TODO encryption logic
-    encrypted_bytes = input_file.file.read()
+    validate_input_file_size(input_file)
 
-    file_model = EncryptedFile(encrypted_data=encrypted_bytes, filename=input_file.filename)
-    file_for_db = EncryptedFile.model_validate(file_model)
-    session.add(file_for_db)
-    session.commit()
-    session.refresh(file_for_db)
+    original_bytes = input_file.file.read()
+    encrypted_file, key = encrypt_file(file_bytes=original_bytes,
+                                   filename=input_file.filename)
+    
+    file_obj = save_file_obj_to_db(file_obj=encrypted_file, db_session=session)
 
-    response = ResponseIDWithKey(data_id=file_for_db.data_id,
-                                 key=b'todo')
+    response = ResponseIDWithKey(data_id=file_obj.data_id,
+                                 key=key)
     return response
 
-@router.post("/unencrypted/", response_model=ResponseID)
+@router.post("/", response_model=ResponseID)
 def upload_file(
     *, session: DBSessionDep, input_file: UploadFile = File(...),
 ) -> Any:
@@ -96,23 +74,15 @@ def upload_file(
     Uploads a file to the server.
     Only the encrypted file is stored.
     """
-    _validate_input_file_size(input_file)
-    # TODO encryption logic
+    validate_input_file_size(input_file)
+
     data_bytes = input_file.file.read()
 
-    print('----------------------------------------------------------')
-    print(f'{data_bytes=}')
-    print(f'{type(data_bytes)=}')
-    print(f'{input_file.file=}')
-    print(f'{input_file.file.read()=}')
-    print(f'{input_file.size=}')
-    print(f'{input_file.filename=}')
-    print('----------------------------------------------------------')
-    file_model = UnencryptedFile(data=data_bytes, filename=input_file.filename)
-    file_for_db = UnencryptedFile.model_validate(file_model)
-    session.add(file_for_db)
-    session.commit()
-    session.refresh(file_for_db)
+    file_obj = save_raw_file_to_db(
+        data_bytes=data_bytes, 
+        filename=input_file.filename,
+        db_session=session
+    )
 
-    response = ResponseID(data_id=file_for_db.data_id)
+    response = ResponseID(data_id=file_obj.data_id)
     return response

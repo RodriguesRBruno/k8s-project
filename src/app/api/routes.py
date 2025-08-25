@@ -2,7 +2,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, File, UploadFile, HTTPException
 from app.api.dependencies import DBSessionDep
 from app.api.utils import (
     get_file, 
@@ -13,12 +13,12 @@ from app.api.utils import (
     decrypt_file
     )
 from app.models import (
-    SavedFile,
     ReturnFile,
     ResponseID,
     ResponseIDWithKey,
     KeyAndBase64Key
 )
+from http import HTTPStatus
 
 router = APIRouter(prefix="/files", tags=["items"])
 
@@ -39,10 +39,17 @@ def get_decrypted_file(session: DBSessionDep, file_id: uuid.UUID, decryption_key
     """
     file = get_file(session=session, file_id=file_id)
 
-    key_obj = KeyAndBase64Key(key_base64=decryption_key_base64)
-    decrypted_file = decrypt_file(
-        encrypted_file_obj=file, key=key_obj.key
-    )
+    try:
+        key_obj = KeyAndBase64Key(key_base64=decryption_key_base64)
+        decrypted_file = decrypt_file(
+            encrypted_file_obj=file, key=key_obj.key
+        )
+    except ValueError:
+        raise HTTPException(
+            status_code=HTTPStatus.BAD_REQUEST,
+            detail='Invalid key submited. Please verify that the key is the exact Base64 string obtaind when uploading the file!'
+        )
+
     return decrypted_file
 
 

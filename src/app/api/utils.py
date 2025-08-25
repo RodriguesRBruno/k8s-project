@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from fastapi import HTTPException
 from http import HTTPStatus
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from app.api.dependencies import DBSessionDep
 from app.config import settings
 from app.models import SavedFile, ReturnFile
@@ -58,8 +58,14 @@ def encrypt_file(file_bytes: bytes, filename: str) -> tuple[SavedFile, bytes]:
 
 def decrypt_file(encrypted_file_obj: SavedFile, key: bytes) -> SavedFile:
     decryptor = Fernet(key)
-    decrypted_data = decryptor.decrypt(encrypted_file_obj.data)
-    decrypted_data_obj = ReturnFile(data_id=encrypted_file_obj.data_id,
-                                    filename=encrypted_file_obj.filename,
-                                    data=decrypted_data)
+    try:
+        decrypted_data = decryptor.decrypt(encrypted_file_obj.data)
+        decrypted_data_obj = ReturnFile(data_id=encrypted_file_obj.data_id,
+                                        filename=encrypted_file_obj.filename,
+                                        data=decrypted_data)
+    except InvalidToken:
+        raise HTTPException(
+            status_code=HTTPStatus.BAD_REQUEST,
+            detail='Key does not match data present in the server!'
+        )
     return decrypted_data_obj

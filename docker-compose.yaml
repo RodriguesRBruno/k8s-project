@@ -20,7 +20,7 @@ services:
       - POSTGRES_DB=${POSTGRES_DB?Variable not set}
 
   app:
-    image: rodriguesrbruno/kubernetes-learning-app:0.0.0
+    image: rodriguesrbruno/kubernetes-learning-app:0.0.1
     restart: always
     depends_on:
       db:

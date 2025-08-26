@@ -20,11 +20,11 @@ from app.models import (
 )
 from http import HTTPStatus
 
-router = APIRouter(prefix="/files", tags=["items"])
+router = APIRouter(prefix="/files", tags=["Files"])
 
 
 @router.get("/{file_id}", response_model=ReturnFile)
-def get_unencrypted_file(session: DBSessionDep, file_id: uuid.UUID) -> Any:
+def get_unencrypted_file(session: DBSessionDep, file_id: uuid.UUID) -> ReturnFile:
     """
     Retrieve a decrypted file by ID
     """
@@ -33,7 +33,7 @@ def get_unencrypted_file(session: DBSessionDep, file_id: uuid.UUID) -> Any:
 
 
 @router.get("/{file_id}/decrypt", response_model=ReturnFile)
-def get_decrypted_file(session: DBSessionDep, file_id: uuid.UUID, decryption_key_base64: str) -> Any:
+def get_decrypted_file(session: DBSessionDep, file_id: uuid.UUID, decryption_key_base64: str) -> ReturnFile:
     """
     Retrieve a decrypted file by ID
     """

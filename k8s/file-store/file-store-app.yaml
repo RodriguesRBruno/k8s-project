@@ -27,7 +27,7 @@ spec:
     spec:
       containers:
         - name: file-store-app
-          image: rodriguesrbruno/kubernetes-learning-app:0.0.0
+          image: rodriguesrbruno/kubernetes-learning-app:0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000

@@ -16,7 +16,7 @@ kind: Deployment
 metadata:
   name: postgres-db-deployment 
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app: postgres-db

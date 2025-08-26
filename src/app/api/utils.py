@@ -27,7 +27,7 @@ def validate_input_file_size(input_file: UploadFile):
         )
 
 
-def get_file(session: DBSessionDep, file_id: uuid.UUID):
+def get_file(session: DBSessionDep, file_id: uuid.UUID) -> ReturnFile:
     file = session.get(entity=SavedFile, ident=file_id)
     if not file:
         raise HTTPException(status_code=HTTPStatus.NOT_FOUND, detail="File not found")

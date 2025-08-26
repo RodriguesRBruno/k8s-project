@@ -17,7 +17,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
     API_V1_STR: str = "/api/v1"
-    PROJECT_NAME: str
+    PROJECT_NAME: str = "File Store App"
     ENVIRONMENT: Literal["local", "staging", "production"] = "local"
     MAX_FILE_SIZE: int = 1024 * 1024  # 1 MB
     POSTGRES_SERVER: str

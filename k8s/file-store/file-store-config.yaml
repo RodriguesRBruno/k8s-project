@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: file-store-config
+  labels:
+    app: file-store-config
+data:
+  MAX_FILE_SIZE: "1048576"
+  POSTGRES_DB: app
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: mypostgresqlpassword
+  POSTGRES_PORT: "5432" # Port in postgres pod
+  POSTGRES_SERVER: postgres # Service name of postgres pod
+  PROJECT_NAME: File Store App
+  ENVIRONMENT: local
+  API_V1_STR: '/api/v1'
